@@ -1,5 +1,5 @@
 import { config } from '@/constants/config';
-import type { Product, ProductInput } from '@/types';
+import { ApiRequestError, type Product, type ProductInput } from '@/types';
 import { apiClient } from './client';
 import * as mockProductService from '@/services/mock/productService';
 
@@ -15,7 +15,12 @@ export async function getProduct(id: string): Promise<Product> {
 
 export async function getProductByBarcode(barcode: string): Promise<Product | null> {
   if (config.useMockApi) return mockProductService.getProductByBarcode(barcode);
-  return apiClient.get<Product | null>(`/products/barcode/${barcode}`);
+  try {
+    return await apiClient.get<Product>('/products/barcode', { barcode });
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.code === 'NOT_FOUND') return null;
+    throw error;
+  }
 }
 
 export async function searchProducts(query: string): Promise<Product[]> {

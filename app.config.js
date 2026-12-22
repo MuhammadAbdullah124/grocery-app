@@ -9,6 +9,7 @@ module.exports = {
   expo: {
     name: 'FreshCart',
     slug: 'grocery-app',
+    owner: 'abdullahtuff',
     version: '1.0.0',
     scheme: 'freshcart',
     orientation: 'portrait',
@@ -79,6 +80,11 @@ module.exports = {
     ],
     experiments: {
       typedRoutes: true,
+    },
+    extra: {
+      eas: {
+        projectId: 'abe4959a-57a1-4d99-ae97-7f2e88e14249',
+      },
     },
   },
 };

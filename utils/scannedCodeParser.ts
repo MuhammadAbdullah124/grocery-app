@@ -76,7 +76,7 @@ function parseGs1(data: string): ScannedProductFields | null {
   const segments = aiMatches.length
     ? aiMatches.map(([, ai, val]) => [ai, val] as const)
     : (() => {
-        const parts = data.split('/').filter(Boolean);
+        const parts = data.split(/[?#]/, 1)[0].split('/').filter(Boolean);
         const pairs: [string, string][] = [];
         for (let i = 0; i < parts.length - 1; i += 2) {
           if (/^\d{2,4}$/.test(parts[i])) pairs.push([parts[i], parts[i + 1]]);
@@ -100,13 +100,12 @@ function looksLikeGs1(data: string): boolean {
 /** `key=value` pairs joined by `;`, `|`, `&`, or newlines — a common flat format for printed product labels. */
 function parseKeyValue(data: string): ScannedProductFields | null {
   const pairs = data.split(/[;|&\n]+/).map((p) => p.trim()).filter(Boolean);
-  if (pairs.length < 2) return null;
 
   const raw: Record<string, string> = {};
   for (const pair of pairs) {
-    const [key, ...rest] = pair.split(/[:=]/);
-    if (!key || rest.length === 0) return null;
-    raw[key] = rest.join('=');
+    const match = pair.match(/^([^:=]+)[:=](.*)$/);
+    if (!match) return null;
+    raw[match[1]] = match[2];
   }
 
   const fields = mapToFields(raw);

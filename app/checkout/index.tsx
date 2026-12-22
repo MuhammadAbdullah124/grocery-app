@@ -34,13 +34,14 @@ export default function CheckoutScreen() {
   const discount = useCartStore((state) => state.getDiscount());
   const total = useCartStore((state) => state.getTotal());
   const clearCart = useCartStore((state) => state.clearCart);
-  const { store } = useSelectedStore();
+  const { store, stores, setStoreId, storesQuery } = useSelectedStore();
   const createOrder = useCreateOrder();
   const selectedContact = useContactPickerStore((state) => state.selectedContact);
   const setSelectedContact = useContactPickerStore((state) => state.setSelectedContact);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [cashReceivedInput, setCashReceivedInput] = useState('');
+  const [showStoreOptions, setShowStoreOptions] = useState(false);
 
   // contactPickerStore is shared with the new-purchase flow — clear any
   // stale pick left over from an abandoned visit there so it never silently
@@ -60,10 +61,7 @@ export default function CheckoutScreen() {
       Alert.alert('No items scanned', 'Scan at least one product before completing the sale.');
       return;
     }
-    if (!store) {
-      Alert.alert('No store selected', 'Please select a store before completing the sale.');
-      return;
-    }
+    if (!store) return;
     if (paymentMethod === 'cash' && (!hasValidCash || changeDue === null || changeDue < 0)) {
       Alert.alert('Not enough cash entered', 'Enter a cash amount that covers the total.');
       return;
@@ -85,6 +83,7 @@ export default function CheckoutScreen() {
       setSelectedContact(null);
       router.replace({ pathname: '/checkout/success', params: { orderId: order.id } });
     } catch {
+      void storesQuery.refetch();
       Alert.alert('Checkout failed', 'Something went wrong while completing the sale. Please try again.');
     }
   };
@@ -101,6 +100,76 @@ export default function CheckoutScreen() {
         enableOnAndroid
         extraScrollHeight={20}
       >
+        <View className="mb-5 gap-2">
+          <Text className="text-base font-bold text-gray-900 dark:text-gray-50">Store</Text>
+          {store ? (
+            <View className="flex-row items-center justify-between gap-3">
+              <Text className="flex-1 text-sm text-gray-700 dark:text-gray-200">
+                {[store.name, store.city].filter(Boolean).join(' · ')}
+              </Text>
+              {stores.length > 1 ? (
+                <Button
+                  label={showStoreOptions ? 'Close' : 'Change store'}
+                  variant="ghost"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => setShowStoreOptions((show) => !show)}
+                  disabled={createOrder.isPending}
+                  accessibilityState={{ expanded: showStoreOptions, disabled: createOrder.isPending }}
+                />
+              ) : null}
+            </View>
+          ) : storesQuery.isPending ? (
+            <Text className="text-sm text-gray-500 dark:text-gray-400" accessibilityLiveRegion="polite">
+              Loading stores…
+            </Text>
+          ) : stores.length === 0 ? (
+            <>
+              <Text className="text-sm text-gray-600 dark:text-gray-300" accessibilityLiveRegion="polite">
+                {storesQuery.isError ? 'Could not load stores.' : 'No stores available. Ask your admin to add a store.'}
+              </Text>
+              <Button
+                label="Reload stores"
+                variant="outline"
+                size="sm"
+                fullWidth={false}
+                className="self-start"
+                loading={storesQuery.isFetching}
+                onPress={() => void storesQuery.refetch()}
+              />
+            </>
+          ) : null}
+          {stores.length > 1 && (!store || showStoreOptions) ? (
+            <View className="gap-2" accessibilityRole="radiogroup">
+              {stores.map((candidate) => {
+                const selected = candidate.id === store?.id;
+                return (
+                  <Pressable
+                    key={candidate.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected, disabled: createOrder.isPending }}
+                    disabled={createOrder.isPending}
+                    onPress={() => {
+                      setStoreId(candidate.id);
+                      setShowStoreOptions(false);
+                    }}
+                    className="flex-row items-center justify-between gap-3 rounded-2xl border border-gray-200 p-3 dark:border-gray-700"
+                  >
+                    <Text className="flex-1 text-sm font-medium text-gray-900 dark:text-gray-50">
+                      {[candidate.name, candidate.city].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Ionicons
+                      name={selected ? 'radio-button-on' : 'radio-button-off'}
+                      size={20}
+                      color={selected ? '#1db567' : '#9ca3af'}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+
         <Text className="text-base font-bold text-gray-900 dark:text-gray-50">Sale Summary</Text>
         <View className="mt-3 gap-3">
           {items.map((item) => (
@@ -225,6 +294,7 @@ export default function CheckoutScreen() {
           label="Complete Sale"
           size="lg"
           loading={createOrder.isPending}
+          disabled={!store}
           onPress={handleCompleteSale}
         />
       </View>

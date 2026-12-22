@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { CameraView, type BarcodeScanningResult } from 'expo-camera';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -21,32 +21,43 @@ const BARCODE_TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'qr'] as co
  */
 export default function CaptureBarcodeScreen() {
   const router = useRouter();
-  const hasScannedRef = useRef(false);
+  const [cameraActive, setCameraActive] = useState(false);
+  const hasScannedRef = useRef(true);
   const setScannedProduct = useScannedProductStore((state) => state.setScannedProduct);
 
   useFocusEffect(
     useCallback(() => {
       hasScannedRef.current = false;
+      setCameraActive(true);
+      return () => {
+        hasScannedRef.current = true;
+        setCameraActive(false);
+      };
     }, []),
   );
 
   const handleBarcodeScanned = (result: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
+    const { barcode, fields } = parseScannedCode(result.data, result.type);
+    if (!barcode) return;
+
     hasScannedRef.current = true;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setScannedProduct(parseScannedCode(result.data, result.type).fields);
+    setScannedProduct(fields);
     router.back();
   };
 
   return (
     <CameraPermissionGate message="FreshCart needs camera access to scan a product's barcode.">
       <View className="flex-1 bg-black">
-        <CameraView
-          style={{ flex: 1 }}
-          facing="back"
-          onBarcodeScanned={handleBarcodeScanned}
-          barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
-        />
+        {cameraActive ? (
+          <CameraView
+            style={{ flex: 1 }}
+            facing="back"
+            onBarcodeScanned={handleBarcodeScanned}
+            barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
+          />
+        ) : null}
         <ScannerOverlay message="Align the product's barcode within the frame" />
 
         <SafeAreaView className="absolute inset-x-0 top-0" edges={['top']}>

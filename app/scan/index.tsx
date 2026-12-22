@@ -15,33 +15,44 @@ const BARCODE_TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'qr'] as co
 export default function ScanScreen() {
   const router = useRouter();
   const [torchOn, setTorchOn] = useState(false);
-  const hasScannedRef = useRef(false);
+  const [cameraActive, setCameraActive] = useState(false);
+  const hasScannedRef = useRef(true);
   const cartCount = useCartStore((state) => state.getItemCount());
 
   useFocusEffect(
     useCallback(() => {
       hasScannedRef.current = false;
+      setCameraActive(true);
+      return () => {
+        hasScannedRef.current = true;
+        setCameraActive(false);
+      };
     }, []),
   );
 
   const handleBarcodeScanned = (result: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
+    const { barcode } = parseScannedCode(result.data, result.type);
+    if (!barcode) return;
+
     hasScannedRef.current = true;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    const { barcode } = parseScannedCode(result.data, result.type);
-    router.push({ pathname: '/scan/result', params: { barcode } });
+    // Expo Router decodes search params again when the result screen reads them.
+    router.push({ pathname: '/scan/result', params: { barcode: encodeURIComponent(barcode) } });
   };
 
   return (
     <CameraPermissionGate message="FreshCart needs camera access to scan product barcodes at checkout.">
       <View className="flex-1 bg-black">
-        <CameraView
-          style={{ flex: 1 }}
-          facing="back"
-          enableTorch={torchOn}
-          onBarcodeScanned={handleBarcodeScanned}
-          barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
-        />
+        {cameraActive ? (
+          <CameraView
+            style={{ flex: 1 }}
+            facing="back"
+            enableTorch={torchOn}
+            onBarcodeScanned={handleBarcodeScanned}
+            barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
+          />
+        ) : null}
         <ScannerOverlay />
 
         <SafeAreaView className="absolute inset-x-0 top-0" edges={['top']}>
